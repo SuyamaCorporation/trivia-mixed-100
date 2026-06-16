@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雑学クイズ 100問（公知ジャンル混合）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  .choice-btn {
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  .choice-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .choice-btn.correct { background: #d1fae5; border-color: #10b981; }
+  .choice-btn.incorrect { background: #fee2e2; border-color: #ef4444; }
+  .reveal-fade { animation: fadein 0.3s ease-out; }
+  @keyframes fadein {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+<div class="max-w-2xl mx-auto px-4 py-6">
+  <header class="mb-4">
+    <h1 class="text-2xl md:text-3xl font-bold text-indigo-700">雑学クイズ 100問</h1>
+    <p class="text-sm text-slate-600 mt-1">5 ジャンル × 各 20 問 公知一般雑学・娯楽/教育用途</p>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 mb-4">
+    <button data-tab="play" class="tab-btn px-3 py-2 rounded bg-indigo-600 text-white text-sm">クイズ</button>
+    <button data-tab="favs" class="tab-btn px-3 py-2 rounded bg-white border text-sm">お気に入り</button>
+    <button data-tab="history" class="tab-btn px-3 py-2 rounded bg-white border text-sm">履歴</button>
+    <button data-tab="weak" class="tab-btn px-3 py-2 rounded bg-white border text-sm">苦手リプレイ</button>
+    <button data-tab="help" class="tab-btn px-3 py-2 rounded bg-white border text-sm">説明</button>
+  </nav>
+
+  <section id="tab-play" class="tab-content">
+    <div class="bg-white rounded-lg shadow p-4">
+      <div class="flex flex-wrap gap-2 mb-3 items-center">
+        <label class="text-sm">ジャンル:</label>
+        <select id="genreSelect" class="border rounded px-2 py-1 text-sm">
+          <option value="all">全ジャンル</option>
+          <option value="歴史">歴史</option>
+          <option value="地理">地理</option>
+          <option value="科学">科学</option>
+          <option value="スポーツ">スポーツ</option>
+          <option value="食">食</option>
+        </select>
+        <button id="nextBtn" class="ml-auto px-3 py-1 bg-indigo-600 text-white rounded text-sm">次の問題</button>
+      </div>
+      <div class="grid grid-cols-3 gap-3 mb-3 text-center text-sm">
+        <div class="p-2 bg-indigo-50 rounded">
+          <div class="text-xs text-slate-500">出題</div>
+          <div id="totalCount" class="text-xl font-bold text-indigo-700">0</div>
+        </div>
+        <div class="p-2 bg-emerald-50 rounded">
+          <div class="text-xs text-slate-500">正解</div>
+          <div id="correctCount" class="text-xl font-bold text-emerald-700">0</div>
+        </div>
+        <div class="p-2 bg-yellow-50 rounded">
+          <div class="text-xs text-slate-500">正解率</div>
+          <div id="accuracy" class="text-xl font-bold text-yellow-700">―</div>
+        </div>
+      </div>
+      <div id="quizArea" class="border rounded-lg p-4">
+        <div class="text-xs text-slate-500 mb-2"><span id="genreLabel"></span></div>
+        <div id="question" class="text-base font-bold mb-3"></div>
+        <div id="choices" class="space-y-2"></div>
+        <div id="explain" class="mt-3 text-sm text-slate-600 hidden"></div>
+        <div class="flex gap-2 mt-3">
+          <button id="favToggleBtn" class="px-3 py-1 border rounded text-sm hidden">お気に入り保存</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-favs" class="tab-content hidden">
+    <div class="bg-white rounded-lg shadow p-4">
+      <h2 class="text-lg font-bold mb-3">お気に入り 30 件</h2>
+      <div id="favList" class="text-sm space-y-2"></div>
+    </div>
+  </section>
+
+  <section id="tab-history" class="tab-content hidden">
+    <div class="bg-white rounded-lg shadow p-4">
+      <h2 class="text-lg font-bold mb-3">直近 30 日履歴</h2>
+      <div id="histList" class="text-sm space-y-1"></div>
+      <button id="clearHistBtn" class="mt-3 px-3 py-1 border border-rose-400 text-rose-600 rounded text-sm">履歴を全削除</button>
+    </div>
+  </section>
+
+  <section id="tab-weak" class="tab-content hidden">
+    <div class="bg-white rounded-lg shadow p-4">
+      <h2 class="text-lg font-bold mb-3">苦手問題リプレイ</h2>
+      <p class="text-sm text-slate-600 mb-3">過去に誤答した問題の中から出題します。</p>
+      <button id="weakStartBtn" class="px-3 py-1 bg-indigo-600 text-white rounded text-sm">苦手モード開始</button>
+      <div id="weakStatus" class="text-sm mt-2"></div>
+    </div>
+  </section>
+
+  <section id="tab-help" class="tab-content hidden">
+    <div class="bg-white rounded-lg shadow p-4 text-sm space-y-3">
+      <p>5 ジャンル（歴史/地理/科学/スポーツ/食）各 20 問・計 100 問の 4 択クイズ。</p>
+      <p>すべて公知一般情報で構成。著作権のある特定書籍・教材からのコピーは含みません。</p>
+      <p>ジャンルフィルタ・苦手問題リプレイ・お気に入り 30 件・30 日履歴・累計正解率を保持します。</p>
+      <p class="text-xs text-slate-500">本アプリは娯楽/教育用途です。厳密な専門情報は別途確認推奨。外部送信ゼロのローカル動作。</p>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const STORAGE_PREFIX = 'app673_';
+const FAV_KEY = STORAGE_PREFIX + 'favs';
+const HIST_KEY = STORAGE_PREFIX + 'hist';
+const STATS_KEY = STORAGE_PREFIX + 'stats';
+const WEAK_KEY = STORAGE_PREFIX + 'weak';
+
+const QUIZ = [
+  // 歴史 (20)
+  {id:1, g:'歴史', q:'日本で大政奉還が行われた年は?', c:['1867年','1853年','1889年','1912年'], a:0, e:'1867年に徳川慶喜が大政奉還を行いました。'},
+  {id:2, g:'歴史', q:'フランス革命が始まった年は?', c:['1789年','1689年','1815年','1871年'], a:0, e:'1789年7月14日のバスティーユ襲撃が始まりとされます。'},
+  {id:3, g:'歴史', q:'ピラミッドが多く建設された古代エジプトの王朝時代は?', c:['古王国時代','中王国時代','新王国時代','末期王朝時代'], a:0, e:'紀元前 2700-2200 年頃の古王国時代が建設の中心期。'},
+  {id:4, g:'歴史', q:'明治時代の年号は?', c:['1868-1912','1850-1900','1900-1926','1789-1840'], a:0, e:'明治は 1868 年に始まり 1912 年まで続きました。'},
+  {id:5, g:'歴史', q:'コロンブスが最初に新大陸に到達した年は?', c:['1492年','1500年','1453年','1521年'], a:0, e:'1492 年に現在のバハマ諸島に到達したとされます。'},
+  {id:6, g:'歴史', q:'第二次世界大戦が終結した年は?', c:['1945年','1939年','1941年','1950年'], a:0, e:'1945 年 9 月の降伏文書調印により終結しました。'},
+  {id:7, g:'歴史', q:'ルネサンスが始まったとされる国は?', c:['イタリア','フランス','ドイツ','イギリス'], a:0, e:'14 世紀のイタリア・フィレンツェが中心とされます。'},
+  {id:8, g:'歴史', q:'秦の始皇帝が中国を統一した年は?', c:['紀元前221年','紀元前300年','紀元前100年','紀元前500年'], a:0, e:'紀元前 221 年に中国を初めて統一しました。'},
+  {id:9, g:'歴史', q:'江戸幕府を開いた人物は?', c:['徳川家康','豊臣秀吉','織田信長','源頼朝'], a:0, e:'1603 年に徳川家康が開きました。'},
+  {id:10, g:'歴史', q:'アメリカ独立宣言が発表された年は?', c:['1776年','1789年','1812年','1865年'], a:0, e:'1776 年 7 月 4 日に発表されました。'},
+  {id:11, g:'歴史', q:'産業革命が最初に起こった国は?', c:['イギリス','フランス','アメリカ','ドイツ'], a:0, e:'18 世紀後半のイギリスから始まりました。'},
+  {id:12, g:'歴史', q:'マゼランが世界一周航海を開始した年は?', c:['1519年','1492年','1600年','1700年'], a:0, e:'1519 年に出発、1522 年に船隊が帰還しました。'},
+  {id:13, g:'歴史', q:'ベルリンの壁が崩壊した年は?', c:['1989年','1991年','1985年','1979年'], a:0, e:'1989 年 11 月 9 日に壁が開放されました。'},
+  {id:14, g:'歴史', q:'アヘン戦争が起きた相手国の組み合わせは?', c:['イギリス対清','イギリス対日本','フランス対清','アメリカ対清'], a:0, e:'1840-1842 年のイギリスと清の戦争。'},
+  {id:15, g:'歴史', q:'室町幕府を開いた人物は?', c:['足利尊氏','源頼朝','北条時宗','豊臣秀吉'], a:0, e:'1336 年頃に足利尊氏が開きました。'},
+  {id:16, g:'歴史', q:'ナポレオンがフランス皇帝となった年は?', c:['1804年','1789年','1815年','1830年'], a:0, e:'1804 年に皇帝に即位しました。'},
+  {id:17, g:'歴史', q:'マグナ・カルタが制定された国は?', c:['イングランド','フランス','ドイツ','スペイン'], a:0, e:'1215 年にイングランドで制定された大憲章。'},
+  {id:18, g:'歴史', q:'戦国時代の終わりとされる戦いは?', c:['関ヶ原の戦い','本能寺の変','長篠の戦い','桶狭間の戦い'], a:0, e:'1600 年の関ヶ原の戦いで徳川家康が勝利。'},
+  {id:19, g:'歴史', q:'第一次世界大戦が始まった年は?', c:['1914年','1900年','1918年','1939年'], a:0, e:'1914 年 7 月にサラエボ事件を契機に開戦。'},
+  {id:20, g:'歴史', q:'平安京に都が遷された年は?', c:['794年','710年','645年','1192年'], a:0, e:'794 年に桓武天皇が遷都しました。'},
+
+  // 地理 (20)
+  {id:21, g:'地理', q:'世界で最も長い川は?', c:['ナイル川','アマゾン川','長江','ミシシッピ川'], a:0, e:'ナイル川は約 6,650 km とされます。'},
+  {id:22, g:'地理', q:'世界で最も高い山は?', c:['エベレスト','K2','カンチェンジュンガ','マッターホルン'], a:0, e:'エベレストは標高約 8,848 m。'},
+  {id:23, g:'地理', q:'世界で最も面積が大きい大陸は?', c:['ユーラシア','アフリカ','北アメリカ','南アメリカ'], a:0, e:'ユーラシア大陸が最大です。'},
+  {id:24, g:'地理', q:'日本の最北端の都道府県は?', c:['北海道','青森県','岩手県','秋田県'], a:0, e:'最北端は北海道。'},
+  {id:25, g:'地理', q:'赤道が通っている国は?', c:['エクアドル','ブラジル全土','メキシコ','チリ'], a:0, e:'エクアドルなど複数国を通りますが、選択肢中はエクアドル。'},
+  {id:26, g:'地理', q:'世界最大の砂漠は?', c:['サハラ砂漠','ゴビ砂漠','カラハリ砂漠','アタカマ砂漠'], a:0, e:'サハラ砂漠は約 940 万 km²(熱帯砂漠中最大)。'},
+  {id:27, g:'地理', q:'富士山の標高は?', c:['3776m','3000m','4000m','3500m'], a:0, e:'富士山の標高は 3,776 m。'},
+  {id:28, g:'地理', q:'地球で最も深い海溝は?', c:['マリアナ海溝','日本海溝','プエルトリコ海溝','フィリピン海溝'], a:0, e:'マリアナ海溝は約 10,900 m。'},
+  {id:29, g:'地理', q:'ナイアガラの滝がある国境は?', c:['アメリカ・カナダ','アメリカ・メキシコ','カナダ・グリーンランド','カナダ・アラスカ'], a:0, e:'アメリカとカナダの国境にあります。'},
+  {id:30, g:'地理', q:'世界最大の島は?', c:['グリーンランド','ニューギニア','ボルネオ','マダガスカル'], a:0, e:'グリーンランドは約 217 万 km²。'},
+  {id:31, g:'地理', q:'四国にない県は?', c:['福岡県','香川県','徳島県','愛媛県'], a:0, e:'福岡県は九州。四国は香川・徳島・愛媛・高知。'},
+  {id:32, g:'地理', q:'ヨーロッパとアジアを分ける山脈は?', c:['ウラル山脈','アルプス山脈','コーカサス山脈','ピレネー山脈'], a:0, e:'ウラル山脈が境界とされます。'},
+  {id:33, g:'地理', q:'カナダの首都は?', c:['オタワ','トロント','モントリオール','バンクーバー'], a:0, e:'首都はオタワ。'},
+  {id:34, g:'地理', q:'琵琶湖がある都道府県は?', c:['滋賀県','京都府','奈良県','三重県'], a:0, e:'琵琶湖は滋賀県にあります。'},
+  {id:35, g:'地理', q:'アンデス山脈がある大陸は?', c:['南アメリカ','北アメリカ','アフリカ','アジア'], a:0, e:'南米大陸西岸を縦断します。'},
+  {id:36, g:'地理', q:'世界で最も人口が多い国は (2024年頃)?', c:['インド','中国','アメリカ','インドネシア'], a:0, e:'2023 年に中国を抜きインドが最多に。'},
+  {id:37, g:'地理', q:'死海が接している国の組み合わせは?', c:['イスラエル・ヨルダン','エジプト・サウジ','レバノン・シリア','イラン・イラク'], a:0, e:'イスラエルとヨルダンの間にあります。'},
+  {id:38, g:'地理', q:'世界最小の独立国は?', c:['バチカン市国','モナコ','ナウル','サンマリノ'], a:0, e:'バチカン市国は約 0.44 km²。'},
+  {id:39, g:'地理', q:'日本の最大の湖は?', c:['琵琶湖','霞ヶ浦','サロマ湖','猪苗代湖'], a:0, e:'琵琶湖は約 670 km²。'},
+  {id:40, g:'地理', q:'パナマ運河が接続する 2 つの海は?', c:['大西洋・太平洋','大西洋・インド洋','太平洋・インド洋','北極海・大西洋'], a:0, e:'大西洋(カリブ海)と太平洋を結びます。'},
+
+  // 科学 (20)
+  {id:41, g:'科学', q:'水の化学式は?', c:['H2O','CO2','O2','H2'], a:0, e:'水素 2 原子と酸素 1 原子です。'},
+  {id:42, g:'科学', q:'人体で最も大きい臓器は?', c:['皮膚','肝臓','肺','腸'], a:0, e:'皮膚は最大の器官とされます。'},
+  {id:43, g:'科学', q:'光の速度は約?', c:['秒速30万km','秒速3万km','秒速300万km','秒速3000km'], a:0, e:'真空中で約 299,792 km/秒。'},
+  {id:44, g:'科学', q:'惑星の中で太陽に最も近いのは?', c:['水星','金星','火星','地球'], a:0, e:'水星が最も近い惑星。'},
+  {id:45, g:'科学', q:'DNA の二重らせん構造を提唱したのは?', c:['ワトソンとクリック','ダーウィン','メンデル','パスツール'], a:0, e:'1953 年にワトソンとクリックが論文発表。'},
+  {id:46, g:'科学', q:'地球の衛星はいくつ?', c:['1個','2個','4個','0個'], a:0, e:'月 1 個です。'},
+  {id:47, g:'科学', q:'酸素の元素記号は?', c:['O','C','H','N'], a:0, e:'酸素は O。'},
+  {id:48, g:'科学', q:'相対性理論を提唱したのは?', c:['アインシュタイン','ニュートン','ガリレオ','ボーア'], a:0, e:'アインシュタインによる 1905-1916 年の理論。'},
+  {id:49, g:'科学', q:'人体の正常な体温の一般的な範囲は?', c:['36-37℃','38-39℃','34-35℃','40-41℃'], a:0, e:'成人で約 36-37 ℃が一般的目安。'},
+  {id:50, g:'科学', q:'地球の自転周期は約?', c:['24時間','12時間','48時間','365日'], a:0, e:'地球は約 24 時間で 1 自転します。'},
+  {id:51, g:'科学', q:'万有引力の法則を発見したのは?', c:['ニュートン','アインシュタイン','ホーキング','ガリレオ'], a:0, e:'17 世紀のアイザック・ニュートン。'},
+  {id:52, g:'科学', q:'最も軽い元素は?', c:['水素','ヘリウム','酸素','炭素'], a:0, e:'原子番号 1 の水素が最軽。'},
+  {id:53, g:'科学', q:'地球の大気の主成分は?', c:['窒素','酸素','二酸化炭素','水素'], a:0, e:'約 78% が窒素。'},
+  {id:54, g:'科学', q:'人間の染色体数は?', c:['46本','23本','48本','64本'], a:0, e:'23 対 46 本です。'},
+  {id:55, g:'科学', q:'円周率π の小数第 2 位までの値は?', c:['3.14','3.16','3.41','3.12'], a:0, e:'π ≒ 3.14159…'},
+  {id:56, g:'科学', q:'太陽系で最も大きい惑星は?', c:['木星','土星','地球','海王星'], a:0, e:'木星が最大。'},
+  {id:57, g:'科学', q:'光合成で植物が吸収する気体は?', c:['二酸化炭素','酸素','窒素','水素'], a:0, e:'CO2 を吸収し O2 を排出します。'},
+  {id:58, g:'科学', q:'地球の地殻に最も多い元素は?', c:['酸素','ケイ素','アルミニウム','鉄'], a:0, e:'重量で約 46% が酸素です。'},
+  {id:59, g:'科学', q:'音速の概略は (常温の空気中)?', c:['秒速340m','秒速30m','秒速3400m','秒速100m'], a:0, e:'15℃ で約 340 m/秒。'},
+  {id:60, g:'科学', q:'電池の電気を発見したのは?', c:['ボルタ','エジソン','テスラ','フランクリン'], a:0, e:'1800 年頃にボルタが電堆を発明。'},
+
+  // スポーツ (20)
+  {id:61, g:'スポーツ', q:'夏季オリンピックは何年ごとに開催?', c:['4年','2年','3年','5年'], a:0, e:'夏季は 4 年ごとに開催。'},
+  {id:62, g:'スポーツ', q:'サッカーの 1 チーム選手数は?', c:['11人','10人','9人','12人'], a:0, e:'GK 含めピッチ上 11 人。'},
+  {id:63, g:'スポーツ', q:'マラソンの距離は?', c:['42.195km','40km','45km','50km'], a:0, e:'42.195 km が公式距離。'},
+  {id:64, g:'スポーツ', q:'卓球で 1 ゲームの基本獲得点は?', c:['11点先取','21点先取','15点先取','10点先取'], a:0, e:'2001 年ルール改定以降 11 点先取。'},
+  {id:65, g:'スポーツ', q:'ゴルフでパー 4 のホールを 3 打で終えると?', c:['バーディ','ボギー','イーグル','パー'], a:0, e:'パーより 1 打少ない = バーディ。'},
+  {id:66, g:'スポーツ', q:'バスケットボールの 1 チーム選手数は?', c:['5人','6人','4人','7人'], a:0, e:'コート上 5 人。'},
+  {id:67, g:'スポーツ', q:'テニスで 0 点を表す用語は?', c:['ラブ','ゼロ','ナッシング','ファースト'], a:0, e:'ラブ (love) と呼びます。'},
+  {id:68, g:'スポーツ', q:'近代オリンピックを提唱した人物は?', c:['クーベルタン','ジダン','ナドル','ペレ'], a:0, e:'ピエール・ド・クーベルタン男爵。'},
+  {id:69, g:'スポーツ', q:'野球で打者が 4 球選ぶとどうなる?', c:['四球で出塁','三振','二塁打','安打'], a:0, e:'ボール 4 つでフォアボール(四球)出塁。'},
+  {id:70, g:'スポーツ', q:'柔道発祥の国は?', c:['日本','韓国','中国','アメリカ'], a:0, e:'明治期の日本で嘉納治五郎が体系化。'},
+  {id:71, g:'スポーツ', q:'バレーボールの 1 チームコート上選手数は?', c:['6人','5人','7人','8人'], a:0, e:'コート上 6 人。'},
+  {id:72, g:'スポーツ', q:'ラグビーのトライ得点は (15人制)?', c:['5点','7点','3点','2点'], a:0, e:'トライ 5 点 + コンバージョン 2 点。'},
+  {id:73, g:'スポーツ', q:'アイスホッケーの 1 チームコート上選手数は?', c:['6人','5人','7人','8人'], a:0, e:'GK 含む 6 人(GK 1 + フィールド 5)。'},
+  {id:74, g:'スポーツ', q:'フィギュアスケートの 1 種目数 (シングル 通常)?', c:['ショート＋フリーの 2','1','3','4'], a:0, e:'ショートプログラムとフリースケーティング。'},
+  {id:75, g:'スポーツ', q:'夏季五輪の聖火リレーの起源は?', c:['古代ギリシャ','古代ローマ','近代英国','古代中国'], a:0, e:'古代オリンピア祭儀の伝統に由来。'},
+  {id:76, g:'スポーツ', q:'相撲の最高位は?', c:['横綱','大関','関脇','小結'], a:0, e:'番付の最高位は横綱。'},
+  {id:77, g:'スポーツ', q:'FIFA ワールドカップ開催間隔は?', c:['4年','2年','3年','5年'], a:0, e:'男子は 4 年に 1 度。'},
+  {id:78, g:'スポーツ', q:'卓球ボールの直径は約?', c:['40mm','30mm','50mm','60mm'], a:0, e:'2000 年以降は直径 40 mm に。'},
+  {id:79, g:'スポーツ', q:'ボクシングのリングは通常何角形?', c:['四角','円形','六角','八角'], a:0, e:'四角形のリング。'},
+  {id:80, g:'スポーツ', q:'体操で「鉄棒」が含まれるのは?', c:['男子種目','女子種目','男女共通','個人独自種目'], a:0, e:'鉄棒は男子種目です。'},
+
+  // 食 (20)
+  {id:81, g:'食', q:'味噌の主原料は?', c:['大豆','米','麦','とうもろこし'], a:0, e:'大豆を発酵させて作ります。'},
+  {id:82, g:'食', q:'ワサビの主産地として有名な日本の都道府県は?', c:['長野県・静岡県','北海道','沖縄県','東京都'], a:0, e:'静岡県や長野県が著名。'},
+  {id:83, g:'食', q:'紅茶と緑茶は同じ植物から作られる?', c:['同じ植物','別の植物','緑茶のみ茶葉','紅茶のみ茶葉'], a:0, e:'いずれもチャノキ (Camellia sinensis)。'},
+  {id:84, g:'食', q:'すし飯に使う酢の主成分は?', c:['酢酸','クエン酸','乳酸','酒石酸'], a:0, e:'米酢などの主成分は酢酸。'},
+  {id:85, g:'食', q:'チョコレートの主原料は?', c:['カカオ豆','コーヒー豆','大豆','ピーナッツ'], a:0, e:'カカオ豆を発酵・焙煎して作ります。'},
+  {id:86, g:'食', q:'豆腐の主原料は?', c:['大豆','小豆','米','小麦'], a:0, e:'大豆を凝固剤で固めた食品。'},
+  {id:87, g:'食', q:'パスタの主原料は?', c:['デュラム小麦','米','大麦','ライ麦'], a:0, e:'硬質小麦のデュラムが主原料。'},
+  {id:88, g:'食', q:'梅干しの主原料は?', c:['梅の実','桃の実','杏の実','プラム'], a:0, e:'梅の実を塩漬け・天日干しします。'},
+  {id:89, g:'食', q:'味の素 (グルタミン酸ナトリウム) のうま味成分発見者は?', c:['池田菊苗','野口英世','北里柴三郎','志賀潔'], a:0, e:'1908 年に池田菊苗が昆布のうま味を発見。'},
+  {id:90, g:'食', q:'醤油の主原料は?', c:['大豆と小麦','米','とうもろこし','ジャガイモ'], a:0, e:'大豆と小麦を麹で発酵させます。'},
+  {id:91, g:'食', q:'カカオの原産地は?', c:['中南米','アフリカ','東南アジア','地中海'], a:0, e:'メソアメリカ原産。'},
+  {id:92, g:'食', q:'うどんの主原料は?', c:['小麦粉','米','蕎麦粉','大豆'], a:0, e:'小麦粉と塩と水。'},
+  {id:93, g:'食', q:'パン酵母 (イースト) は?', c:['菌類','植物','動物','鉱物'], a:0, e:'酵母菌類で発酵に使われます。'},
+  {id:94, g:'食', q:'ビールの主原料の組み合わせは?', c:['麦芽・ホップ・水・酵母','米・水・麹','ぶどう・酵母','小麦粉・水'], a:0, e:'4 原料が基本。'},
+  {id:95, g:'食', q:'白米の主成分は?', c:['でんぷん','タンパク質','脂質','繊維'], a:0, e:'白米のおよそ 70-80% がでんぷん質。'},
+  {id:96, g:'食', q:'天ぷらの発祥として有力とされる地域は?', c:['ポルトガル経由・長崎','中国','韓国','インド'], a:0, e:'16 世紀ポルトガル料理が長崎経由で伝来とされます。'},
+  {id:97, g:'食', q:'ヨーグルトを発酵させる主菌は?', c:['乳酸菌','酵母','麹菌','大腸菌'], a:0, e:'乳酸菌類が乳糖を分解します。'},
+  {id:98, g:'食', q:'寿司ネタの「サーモン」は日本の伝統的食材か?', c:['元来は近代輸入文化','江戸時代から','奈良時代から','戦国時代から'], a:0, e:'生食用サーモンは近代以降ノルウェーから普及。'},
+  {id:99, g:'食', q:'バナナの主産地は?', c:['熱帯地域','寒帯地域','北極圏','砂漠'], a:0, e:'熱帯地域が主産地。'},
+  {id:100, g:'食', q:'カレーの発祥地は?', c:['インド','タイ','ベトナム','スリランカ単独'], a:0, e:'広義のカレーはインド亜大陸が起源とされます。'}
+];
+
+let currentQ = null;
+let answered = false;
+let weakMode = false;
+
+function pickQuestion() {
+  const genre = document.getElementById('genreSelect').value;
+  let pool;
+  if (weakMode) {
+    const weakIds = JSON.parse(localStorage.getItem(WEAK_KEY) || '[]');
+    pool = QUIZ.filter(q => weakIds.includes(q.id));
+    if (!pool.length) {
+      pool = QUIZ;
+      weakMode = false;
+      document.getElementById('weakStatus').textContent = '苦手問題が記録されていないため通常モードで出題します。';
+    }
+  } else {
+    pool = genre === 'all' ? QUIZ : QUIZ.filter(q => q.g === genre);
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function renderQuestion() {
+  currentQ = pickQuestion();
+  answered = false;
+  const choicesShuffled = currentQ.c.map((c, i) => ({c, originalIdx: i}));
+  for (let i = choicesShuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [choicesShuffled[i], choicesShuffled[j]] = [choicesShuffled[j], choicesShuffled[i]];
+  }
+  document.getElementById('genreLabel').textContent = `[${currentQ.g}]`;
+  document.getElementById('question').textContent = currentQ.q;
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  for (const ch of choicesShuffled) {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn block w-full px-3 py-2 border rounded text-sm hover:bg-slate-50';
+    btn.textContent = ch.c;
+    btn.dataset.original = ch.originalIdx;
+    btn.addEventListener('click', () => handleAnswer(btn, ch.originalIdx));
+    choicesEl.appendChild(btn);
+  }
+  document.getElementById('explain').classList.add('hidden');
+  document.getElementById('favToggleBtn').classList.remove('hidden');
+  document.getElementById('favToggleBtn').textContent = isFav(currentQ.id) ? 'お気に入り解除' : 'お気に入り保存';
+}
+
+function handleAnswer(btn, originalIdx) {
+  if (answered) return;
+  answered = true;
+  const correct = originalIdx === currentQ.a;
+  document.querySelectorAll('#choices .choice-btn').forEach(b => {
+    const oi = parseInt(b.dataset.original);
+    if (oi === currentQ.a) b.classList.add('correct');
+    if (b === btn && !correct) b.classList.add('incorrect');
+    b.disabled = true;
+  });
+  const ex = document.getElementById('explain');
+  ex.textContent = (correct ? '正解! ' : '不正解。') + currentQ.e;
+  ex.className = 'mt-3 text-sm reveal-fade ' + (correct ? 'text-emerald-700' : 'text-rose-700');
+  ex.classList.remove('hidden');
+  updateStats(correct);
+  saveHistory(correct);
+  if (correct) removeWeak(currentQ.id);
+  else addWeak(currentQ.id);
+}
+
+function updateStats(correct) {
+  const stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"total":0,"correct":0}');
+  stats.total++;
+  if (correct) stats.correct++;
+  localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  renderStats();
+}
+
+function renderStats() {
+  const stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"total":0,"correct":0}');
+  document.getElementById('totalCount').textContent = stats.total;
+  document.getElementById('correctCount').textContent = stats.correct;
+  document.getElementById('accuracy').textContent = stats.total ? Math.round(stats.correct / stats.total * 100) + '%' : '―';
+}
+
+function saveHistory(correct) {
+  const hist = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  hist.unshift({id: currentQ.id, g: currentQ.g, q: currentQ.q, correct, date: new Date().toISOString()});
+  localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(0, 30)));
+}
+
+function isFav(id) {
+  const favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+  return favs.includes(id);
+}
+
+function toggleFav() {
+  if (!currentQ) return;
+  let favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+  if (favs.includes(currentQ.id)) {
+    favs = favs.filter(i => i !== currentQ.id);
+  } else {
+    favs.unshift(currentQ.id);
+    favs = favs.slice(0, 30);
+  }
+  localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+  document.getElementById('favToggleBtn').textContent = isFav(currentQ.id) ? 'お気に入り解除' : 'お気に入り保存';
+}
+
+function addWeak(id) {
+  let weaks = JSON.parse(localStorage.getItem(WEAK_KEY) || '[]');
+  if (!weaks.includes(id)) {
+    weaks.push(id);
+    localStorage.setItem(WEAK_KEY, JSON.stringify(weaks));
+  }
+}
+
+function removeWeak(id) {
+  let weaks = JSON.parse(localStorage.getItem(WEAK_KEY) || '[]');
+  weaks = weaks.filter(i => i !== id);
+  localStorage.setItem(WEAK_KEY, JSON.stringify(weaks));
+}
+
+function renderFavs() {
+  const favIds = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+  const el = document.getElementById('favList');
+  if (!favIds.length) { el.innerHTML = '<p class="text-slate-500">お気に入りなし</p>'; return; }
+  const items = favIds.map(id => QUIZ.find(q => q.id === id)).filter(Boolean);
+  el.innerHTML = items.map(q => `
+    <div class="border rounded p-2">
+      <div class="text-xs text-slate-500 mb-1">[${q.g}]</div>
+      <div class="font-bold mb-1">${q.q}</div>
+      <div class="text-xs text-emerald-700">答え: ${q.c[q.a]}</div>
+      <div class="text-xs text-slate-600 mt-1">${q.e}</div>
+    </div>
+  `).join('');
+}
+
+function renderHist() {
+  const hist = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  const el = document.getElementById('histList');
+  if (!hist.length) { el.innerHTML = '<p class="text-slate-500">履歴なし</p>'; return; }
+  el.innerHTML = hist.map(h =>
+    `<div class="flex justify-between py-1 border-b"><span>[${h.g}] ${h.q.slice(0, 30)}${h.q.length>30?'...':''} ${h.correct ? '○' : '×'}</span><span class="text-xs text-slate-500">${h.date.slice(0,16).replace('T',' ')}</span></div>`
+  ).join('');
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    document.getElementById('tab-' + tab).classList.remove('hidden');
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.className = 'tab-btn px-3 py-2 rounded bg-white border text-sm';
+    });
+    btn.className = 'tab-btn px-3 py-2 rounded bg-indigo-600 text-white text-sm';
+    if (tab === 'favs') renderFavs();
+    if (tab === 'history') renderHist();
+  });
+});
+
+document.getElementById('nextBtn').addEventListener('click', renderQuestion);
+document.getElementById('favToggleBtn').addEventListener('click', toggleFav);
+document.getElementById('genreSelect').addEventListener('change', () => {
+  weakMode = false;
+  renderQuestion();
+});
+document.getElementById('weakStartBtn').addEventListener('click', () => {
+  weakMode = true;
+  const weakIds = JSON.parse(localStorage.getItem(WEAK_KEY) || '[]');
+  if (!weakIds.length) {
+    document.getElementById('weakStatus').textContent = '苦手記録なし。まず通常モードで出題を解いてください。';
+    return;
+  }
+  document.getElementById('weakStatus').textContent = `苦手 ${weakIds.length} 問から出題します。`;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.dataset.tab === 'play') b.click();
+  });
+  renderQuestion();
+});
+document.getElementById('clearHistBtn').addEventListener('click', () => {
+  if (confirm('履歴を全削除しますか?')) {
+    localStorage.removeItem(HIST_KEY);
+    renderHist();
+  }
+});
+
+renderStats();
+renderQuestion();
+</script>
+</body>
+</html>
